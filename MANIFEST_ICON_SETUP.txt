@@ -1,0 +1,5 @@
+In native-android/app/src/main/AndroidManifest.xml, inside the <application ...> opening tag, set:
+    android:icon="@mipmap/ic_launcher"
+    android:roundIcon="@mipmap/ic_launcher_round"
+
+Keep all existing application attributes and activity/service declarations.

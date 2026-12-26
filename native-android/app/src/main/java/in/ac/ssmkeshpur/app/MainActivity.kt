@@ -14,6 +14,8 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,6 +26,8 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,6 +36,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.net.HttpURLConnection
@@ -194,16 +199,17 @@ fun SSMVApp(notificationUrl: String?) {
     var webUrl by remember { mutableStateOf(COLLEGE_URL) }
     var showWeb by remember { mutableStateOf(false) }
 
-    // Open the notice received through a notification.
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+
+    fun openPage(url: String) {
+        webUrl = url
+        showWeb = true
+    }
+
     LaunchedEffect(notificationUrl) {
-
-        val target = notificationUrl
-            ?.takeIf { it.startsWith("https://") }
-
-        if (target != null) {
-            webUrl = target
-            showWeb = true
-        }
+        val target = notificationUrl?.takeIf { it.startsWith("https://") }
+        if (target != null) openPage(target)
     }
 
     MaterialTheme(
@@ -214,131 +220,267 @@ fun SSMVApp(notificationUrl: String?) {
             surface = Color.White
         )
     ) {
-
-        Scaffold(
-
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-
-                            Text(
-                                "SSMV",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp
-                            )
-
-                            Text(
-                                "Sukumar Sengupta Mahavidyalaya",
-                                fontSize = 11.sp
-                            )
-                        }
-                    },
-
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Navy,
-                        titleContentColor = Color.White
-                    ),
-
-                    actions = {
-                        IconButton(
-                            onClick = {
-                                webUrl = COLLEGE_URL
-                                showWeb = true
-                            }
-                        ) {
-                            Icon(
-                                Icons.Default.Language,
-                                "Open website",
-                                tint = Color.White
-                            )
-                        }
-                    }
-                )
-            },
-
-            bottomBar = {
-                NavigationBar(containerColor = Color.White) {
-
-                    Tab.values().forEach { tab ->
-
-                        val icon = when (tab) {
-                            Tab.HOME -> Icons.Default.Home
-                            Tab.NOTICES -> Icons.Default.Campaign
-                            Tab.STUDENT -> Icons.Default.School
-                            Tab.ABOUT -> Icons.Default.Info
-                        }
-
-                        NavigationBarItem(
-                            selected = selected == tab && !showWeb,
-
-                            onClick = {
-                                selected = tab
-                                showWeb = false
-                            },
-
-                            icon = {
-                                Icon(icon, contentDescription = tab.label)
-                            },
-
-                            label = {
-                                Text(tab.label)
-                            }
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            scrimColor = Color(0x990B1F3A),
+            drawerContent = {
+                ModalDrawerSheet(
+                    drawerContainerColor = Color.White,
+                    drawerShape = RoundedCornerShape(
+                        topEnd = 24.dp,
+                        bottomEnd = 24.dp
+                    )
+                ) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(Navy)
+                            .padding(horizontal = 20.dp, vertical = 24.dp),
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.college_logo),
+                            contentDescription = "Sukumar Sengupta Mahavidyalaya logo",
+                            modifier = Modifier.size(76.dp)
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "SUKUMAR SENGUPTA",
+                            color = Color(0xFFFFD76A),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                        Text(
+                            "MAHAVIDYALAYA",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp
+                        )
+                        Text(
+                            "Keshpur • Estd. 2004",
+                            color = Color.White.copy(alpha = 0.82f),
+                            fontSize = 12.sp
                         )
                     }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Text(
+                        "MAIN MENU",
+                        modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 8.dp),
+                        color = Color(0xFF718096),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    )
+
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.Default.Home, null) },
+                        label = { Text("Home") },
+                        selected = selected == Tab.HOME && !showWeb,
+                        onClick = {
+                            selected = Tab.HOME
+                            showWeb = false
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.Default.Campaign, null) },
+                        label = { Text("Notice Board") },
+                        selected = selected == Tab.NOTICES && !showWeb,
+                        onClick = {
+                            selected = Tab.NOTICES
+                            showWeb = false
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.Default.School, null) },
+                        label = { Text("Student Portal") },
+                        selected = selected == Tab.STUDENT && !showWeb,
+                        onClick = {
+                            selected = Tab.STUDENT
+                            showWeb = false
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                        color = Color(0xFFE8EDF4)
+                    )
+
+                    Text(
+                        "QUICK LINKS",
+                        modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp),
+                        color = Color(0xFF718096),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    )
+
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.Default.Badge, null) },
+                        label = { Text("Staff Portal") },
+                        selected = false,
+                        onClick = {
+                            openPage(STAFF_LOGIN)
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.Default.Groups, null) },
+                        label = { Text("Alumni Portal") },
+                        selected = false,
+                        onClick = {
+                            openPage(ALUMNI_LOGIN)
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.Default.MenuBook, null) },
+                        label = { Text("Departments") },
+                        selected = false,
+                        onClick = {
+                            openPage("$COLLEGE_URL/departments/")
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.Default.Assignment, null) },
+                        label = { Text("Results") },
+                        selected = false,
+                        onClick = {
+                            openPage(COLLEGE_URL)
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.Default.Info, null) },
+                        label = { Text("About College") },
+                        selected = selected == Tab.ABOUT && !showWeb,
+                        onClick = {
+                            selected = Tab.ABOUT
+                            showWeb = false
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.Default.ContactMail, null) },
+                        label = { Text("Contact Us") },
+                        selected = false,
+                        onClick = {
+                            openPage("$COLLEGE_URL/contact/")
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+
+                    Spacer(Modifier.weight(1f))
+                    HorizontalDivider(color = Color(0xFFE8EDF4))
+                    Text(
+                        "Official College App",
+                        modifier = Modifier.padding(20.dp),
+                        color = Color(0xFF718096),
+                        fontSize = 11.sp
+                    )
                 }
-            },
-
-            containerColor = Pale
-
-        ) { padding ->
-
-            if (showWeb) {
-
-                WebPage(
-                    webUrl,
-                    Modifier.padding(padding)
-                ) {
-                    showWeb = false
-                }
-
-            } else {
-
-                when (selected) {
-
-                    Tab.HOME -> HomeScreen(
-                        Modifier.padding(padding),
-                        onNotices = { selected = Tab.NOTICES },
-                        onStudent = { selected = Tab.STUDENT },
-                        onOpen = {
-                            webUrl = it
-                            showWeb = true
+            }
+        ) {
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        navigationIcon = {
+                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                Icon(
+                                    Icons.Default.Menu,
+                                    contentDescription = "Open navigation menu",
+                                    tint = Color.White
+                                )
+                            }
+                        },
+                        title = {
+                            Column {
+                                Text(
+                                    "SSMV",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp
+                                )
+                                Text(
+                                    "Sukumar Sengupta Mahavidyalaya",
+                                    fontSize = 11.sp
+                                )
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Navy,
+                            titleContentColor = Color.White
+                        ),
+                        actions = {
+                            IconButton(onClick = { openPage(COLLEGE_URL) }) {
+                                Icon(
+                                    Icons.Default.Language,
+                                    "Open website",
+                                    tint = Color.White
+                                )
+                            }
                         }
                     )
-
-                    Tab.NOTICES -> NoticeScreen(
-                        Modifier.padding(padding),
-                        onOpen = {
-                            webUrl = it
-                            showWeb = true
+                },
+                bottomBar = {
+                    NavigationBar(containerColor = Color.White) {
+                        Tab.values().forEach { tab ->
+                            val icon = when (tab) {
+                                Tab.HOME -> Icons.Default.Home
+                                Tab.NOTICES -> Icons.Default.Campaign
+                                Tab.STUDENT -> Icons.Default.School
+                                Tab.ABOUT -> Icons.Default.Info
+                            }
+                            NavigationBarItem(
+                                selected = selected == tab && !showWeb,
+                                onClick = {
+                                    selected = tab
+                                    showWeb = false
+                                },
+                                icon = { Icon(icon, contentDescription = tab.label) },
+                                label = { Text(tab.label) }
+                            )
                         }
-                    )
-
-                    Tab.STUDENT -> StudentScreen(
-                        Modifier.padding(padding),
-                        onOpen = {
-                            webUrl = it
-                            showWeb = true
-                        }
-                    )
-
-                    Tab.ABOUT -> AboutScreen(
-                        Modifier.padding(padding),
-                        onOpen = {
-                            webUrl = it
-                            showWeb = true
-                        }
-                    )
+                    }
+                },
+                containerColor = Pale
+            ) { padding ->
+                if (showWeb) {
+                    WebPage(webUrl, Modifier.padding(padding)) {
+                        showWeb = false
+                    }
+                } else {
+                    when (selected) {
+                        Tab.HOME -> HomeScreen(
+                            Modifier.padding(padding),
+                            onNotices = { selected = Tab.NOTICES },
+                            onStudent = { selected = Tab.STUDENT },
+                            onOpen = { openPage(it) }
+                        )
+                        Tab.NOTICES -> NoticeScreen(
+                            Modifier.padding(padding),
+                            onOpen = { openPage(it) }
+                        )
+                        Tab.STUDENT -> StudentScreen(
+                            Modifier.padding(padding),
+                            onOpen = { openPage(it) }
+                        )
+                        Tab.ABOUT -> AboutScreen(
+                            Modifier.padding(padding),
+                            onOpen = { openPage(it) }
+                        )
+                    }
                 }
             }
         }
