@@ -1,8 +1,11 @@
 
 package `in`.ac.ssmkeshpur.app
 
+import android.Manifest
 import android.annotation.SuppressLint
-import android.graphics.Bitmap
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.text.Html
 import android.webkit.WebChromeClient
@@ -27,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -34,6 +38,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private const val COLLEGE_URL = "https://ssmkeshpur.ac.in"
+
 private const val NOTICES_API =
     "$COLLEGE_URL/wp-json/wp/v2/posts?per_page=25&_fields=id,date,link,title,excerpt"
 
@@ -46,13 +51,69 @@ private const val STAFF_LOGIN =
 private const val ALUMNI_LOGIN =
     "https://ssmv-cloud.in/alumni/alumnilogin.aspx"
 
+private const val NOTIFICATION_TOPIC = "all_users"
+
 class MainActivity : ComponentActivity() {
+
+    private var notificationUrl by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        notificationUrl = intent?.getStringExtra("notice_url")
+
+        requestNotificationPermission()
+        subscribeToNotifications()
+
         WindowCompat.setDecorFitsSystemWindows(window, true)
+
         setContent {
-            SSMVApp()
+            SSMVApp(notificationUrl)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        notificationUrl = intent.getStringExtra("notice_url")
+    }
+
+    private fun requestNotificationPermission() {
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+
+            if (
+                checkSelfPermission(
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    2001
+                )
+            }
+        }
+    }
+
+    private fun subscribeToNotifications() {
+
+        FirebaseMessaging.getInstance()
+            .subscribeToTopic(NOTIFICATION_TOPIC)
+            .addOnCompleteListener { task ->
+
+                if (!task.isSuccessful) {
+                    android.util.Log.e(
+                        "SSMV",
+                        "Notification subscription failed",
+                        task.exception
+                    )
+                } else {
+                    android.util.Log.d(
+                        "SSMV",
+                        "Subscribed to all_users"
+                    )
+                }
+            }
     }
 }
 
@@ -98,17 +159,20 @@ private suspend fun fetchNotices(): List<Notice> =
             val array = JSONArray(body)
 
             (0 until array.length()).map { i ->
+
                 val item = array.getJSONObject(i)
 
                 Notice(
                     id = item.optInt("id"),
                     date = item.optString("date"),
                     link = item.optString("link", COLLEGE_URL),
+
                     title = Html.fromHtml(
                         item.optJSONObject("title")
                             ?.optString("rendered").orEmpty(),
                         Html.FROM_HTML_MODE_COMPACT
                     ).toString(),
+
                     excerpt = Html.fromHtml(
                         item.optJSONObject("excerpt")
                             ?.optString("rendered").orEmpty(),
@@ -116,6 +180,7 @@ private suspend fun fetchNotices(): List<Notice> =
                     ).toString().replace(Regex("\\s+"), " ").trim()
                 )
             }
+
         } finally {
             connection.disconnect()
         }
@@ -123,11 +188,23 @@ private suspend fun fetchNotices(): List<Notice> =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SSMVApp() {
+fun SSMVApp(notificationUrl: String?) {
 
     var selected by remember { mutableStateOf(Tab.HOME) }
     var webUrl by remember { mutableStateOf(COLLEGE_URL) }
     var showWeb by remember { mutableStateOf(false) }
+
+    // Open the notice received through a notification.
+    LaunchedEffect(notificationUrl) {
+
+        val target = notificationUrl
+            ?.takeIf { it.startsWith("https://") }
+
+        if (target != null) {
+            webUrl = target
+            showWeb = true
+        }
+    }
 
     MaterialTheme(
         colorScheme = lightColorScheme(
@@ -137,26 +214,32 @@ fun SSMVApp() {
             surface = Color.White
         )
     ) {
+
         Scaffold(
+
             topBar = {
                 TopAppBar(
                     title = {
                         Column {
+
                             Text(
                                 "SSMV",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 20.sp
                             )
+
                             Text(
                                 "Sukumar Sengupta Mahavidyalaya",
                                 fontSize = 11.sp
                             )
                         }
                     },
+
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Navy,
                         titleContentColor = Color.White
                     ),
+
                     actions = {
                         IconButton(
                             onClick = {
@@ -188,13 +271,16 @@ fun SSMVApp() {
 
                         NavigationBarItem(
                             selected = selected == tab && !showWeb,
+
                             onClick = {
                                 selected = tab
                                 showWeb = false
                             },
+
                             icon = {
                                 Icon(icon, contentDescription = tab.label)
                             },
+
                             label = {
                                 Text(tab.label)
                             }
@@ -208,10 +294,16 @@ fun SSMVApp() {
         ) { padding ->
 
             if (showWeb) {
-                WebPage(webUrl, Modifier.padding(padding)) {
+
+                WebPage(
+                    webUrl,
+                    Modifier.padding(padding)
+                ) {
                     showWeb = false
                 }
+
             } else {
+
                 when (selected) {
 
                     Tab.HOME -> HomeScreen(
@@ -260,6 +352,7 @@ private fun HomeScreen(
     onStudent: () -> Unit,
     onOpen: (String) -> Unit
 ) {
+
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -267,11 +360,15 @@ private fun HomeScreen(
     ) {
 
         item {
+
             Card(
-                colors = CardDefaults.cardColors(containerColor = Navy),
+                colors = CardDefaults.cardColors(
+                    containerColor = Navy
+                ),
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
+
                 Column(Modifier.padding(22.dp)) {
 
                     Text(
@@ -316,7 +413,9 @@ private fun HomeScreen(
                         )
                     ) {
                         Text("Visit College Website", color = Navy)
+
                         Spacer(Modifier.width(6.dp))
+
                         Icon(
                             Icons.Default.ArrowForward,
                             null,
@@ -337,6 +436,7 @@ private fun HomeScreen(
         }
 
         item {
+
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -344,6 +444,7 @@ private fun HomeScreen(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+
                     QuickCard(
                         "Notices",
                         "Latest announcements",
@@ -364,6 +465,7 @@ private fun HomeScreen(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+
                     QuickCard(
                         "Departments",
                         "Courses and faculty",
@@ -386,11 +488,13 @@ private fun HomeScreen(
         }
 
         item {
+
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = Color.White
                 )
             ) {
+
                 Column(Modifier.padding(16.dp)) {
 
                     Text(
@@ -436,6 +540,7 @@ private fun QuickCard(
     modifier: Modifier,
     onClick: () -> Unit
 ) {
+
     Card(
         modifier.height(118.dp).clickable { onClick() },
         colors = CardDefaults.cardColors(
@@ -443,6 +548,7 @@ private fun QuickCard(
         ),
         shape = RoundedCornerShape(16.dp)
     ) {
+
         Column(
             Modifier.fillMaxSize().padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
@@ -451,6 +557,7 @@ private fun QuickCard(
             Icon(icon, null, tint = Blue)
 
             Column {
+
                 Text(
                     title,
                     fontWeight = FontWeight.Bold,
@@ -473,6 +580,7 @@ private fun NoticeScreen(
     modifier: Modifier,
     onOpen: (String) -> Unit
 ) {
+
     var notices by remember {
         mutableStateOf<List<Notice>>(emptyList())
     }
@@ -486,10 +594,13 @@ private fun NoticeScreen(
     }
 
     LaunchedEffect(Unit) {
+
         try {
             notices = fetchNotices()
+
         } catch (e: Exception) {
             error = e.message ?: "Unable to load notices"
+
         } finally {
             loading = false
         }
@@ -512,6 +623,7 @@ private fun NoticeScreen(
         when {
 
             loading -> {
+
                 Box(
                     Modifier.fillMaxSize(),
                     contentAlignment = androidx.compose.ui.Alignment.Center
@@ -521,6 +633,7 @@ private fun NoticeScreen(
             }
 
             error != null -> {
+
                 Column(Modifier.padding(16.dp)) {
 
                     Text(
@@ -543,6 +656,7 @@ private fun NoticeScreen(
             }
 
             notices.isEmpty() -> {
+
                 Text(
                     "No notices are currently available.",
                     Modifier.padding(16.dp)
@@ -550,10 +664,12 @@ private fun NoticeScreen(
             }
 
             else -> {
+
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+
                     items(notices, key = { it.id }) { notice ->
 
                         Card(
@@ -564,6 +680,7 @@ private fun NoticeScreen(
                                 containerColor = Color.White
                             )
                         ) {
+
                             Column(Modifier.padding(14.dp)) {
 
                                 Text(
@@ -576,6 +693,7 @@ private fun NoticeScreen(
                                 )
 
                                 if (notice.excerpt.isNotBlank()) {
+
                                     Spacer(Modifier.height(5.dp))
 
                                     Text(
@@ -607,6 +725,7 @@ private fun StudentScreen(
     modifier: Modifier,
     onOpen: (String) -> Unit
 ) {
+
     Column(
         modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -665,6 +784,7 @@ private fun PortalCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit
 ) {
+
     Card(
         Modifier.fillMaxWidth().clickable {
             onClick()
@@ -673,6 +793,7 @@ private fun PortalCard(
             containerColor = Color.White
         )
     ) {
+
         Row(
             Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -714,6 +835,7 @@ private fun AboutScreen(
     modifier: Modifier,
     onOpen: (String) -> Unit
 ) {
+
     Column(
         modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -759,9 +881,11 @@ private fun WebPage(
     modifier: Modifier,
     onBack: () -> Unit
 ) {
+
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val webView = remember(context) {
+
         WebView(context).apply {
 
             settings.javaScriptEnabled = true
@@ -776,12 +900,14 @@ private fun WebPage(
     }
 
     LaunchedEffect(url) {
+
         if (webView.url != url) {
             webView.loadUrl(url)
         }
     }
 
     BackHandler(enabled = true) {
+
         if (webView.canGoBack()) {
             webView.goBack()
         } else {
