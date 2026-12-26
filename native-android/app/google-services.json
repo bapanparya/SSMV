@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "28468470876",
+    "project_id": "ssmv-college-app",
+    "storage_bucket": "ssmv-college-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:28468470876:android:a8662fcc50cae3b2b3f299",
+        "android_client_info": {
+          "package_name": "in.ac.ssmkeshpur.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyABtfkAmkKD6DSlV9K642R_Ud4Sp2cuag4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
